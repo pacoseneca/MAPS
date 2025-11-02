@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>🗺️ Map Match • Relieve, Ríos, Golfos y Cabos</title>
+  <style>
+    /* --- Variables Globales (Tema Oscuro) --- */
+    :root {
+      --bg: #0b0e13;
+      --card: #121722;
+      --ink: #e6eefc;
+      --muted: #9fb2d9;
+      --ok: #2fd566;
+      --bad: #ff6b6b;
+      --accent: #6ea8fe;
+      --border-color: #1a2233;
+      --input-bg: #0f1524;
+      --input-border: #24304a;
+    }
+
+    /* --- Reseteo y Estilos Base --- */
+    html {
+      box-sizing: border-box;
+      font-family: system-ui, Segoe UI, Roboto, Inter, sans-serif;
+    }
+    *, *:before, *:after {
+      box-sizing: inherit;
+    }
+    html, body {
+      height: 100vh; /* Usar 100vh para la altura total del viewport */
+      margin: 0;
+      overflow: hidden; /* Evitar scroll de la página principal */
+    }
+    body {
+      background: linear-gradient(180deg, var(--bg), #0d1320);
+      color: var(--ink);
+      font-size: 14px;
+      line-height: 1.4;
+      /* Nuevo: Layout de grid para el body */
+      display: grid;
+      grid-template-rows: auto 1fr; /* Header auto, wrap 1fr (resto del espacio) */
+    }
+
+    /* --- Layout Principal --- */
+    .wrap {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 16px;
+      height: 100%; /* Ocupa el 100% de la celda del grid (1fr) */
+      padding: 16px;
+      padding-top: 0; /* El padding superior lo da el header */
+    }
+
+    /* --- Estilos de "Tarjeta" --- */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, .35);
+      overflow: hidden; /* Para contener los bordes redondeados */
+    }
+
+    /* --- Header --- */
+    header.card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 20px;
+      margin: 16px; /* Añadido margen */
+      border-radius: 16px; /* Borde más grande para el header */
+    }
+    header h1 {
+      font-size: 18px;
+      margin: 0;
+      font-weight: 700;
+      letter-spacing: .2px;
+    }
+    header small {
+      color: var(--muted);
+      display: block; /* Para que esté debajo del h1 */
+      font-size: 12px;
+    }
+
+    /* --- Contenedor Columna (Sidebar) --- */
+    .col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-height: 0; /* Necesario para el scroll interno si fuera necesario */
+    }
+    
+    /* --- Herramientas (Paneles Sidebar) --- */
+    .tool {
+      padding: 16px 16px 14px;
+    }
+    .tool h3 {
+      margin: 0 0 12px 0;
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between; /* Para que la label y el select se separen */
+    }
+
+    /* --- Controles (Botones, Selects, etc.) --- */
+    select, button, input[type="radio"] {
+      transition: all 0.2s ease; /* Transición para interacciones */
+    }
+    
+    select, button, input[type="number"], input[type="text"] {
+      background: var(--input-bg);
+      color: var(--ink);
+      border: 1px solid var(--input-border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 14px;
+    }
+    
+    select:hover, button:hover {
+      border-color: var(--accent);
+    }
+    
+    button {
+      cursor: pointer;
+      width: 100%; /* Botones de ancho completo */
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: transparent;
+      color: #041226;
+      font-weight: 700;
+    }
+    button.primary:hover {
+      background: #8ec0ff;
+    }
+    
+    /* Clase para los radio buttons */
+    .chk {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1; /* Para que ocupen espacio */
+      background: var(--input-bg);
+      padding: 9px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      border: 1px solid var(--input-border);
+    }
+    .chk:hover {
+      border-color: var(--accent);
+    }
+    .chk input[type="radio"] {
+      margin: 0;
+    }
+
+    /* --- Píldora de Puntuación (Clases que faltaban) --- */
+    .pill {
+      background: var(--border-color);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      flex-shrink: 0; /* Evita que se encoja */
+    }
+    .mono {
+      font-family: "SF Mono", "Consolas", "Courier New", monospace;
+      font-size: 14px;
+    }
+
+    /* --- Lienzo del Mapa --- */
+    .board {
+      /* El tablero crecerá para llenar el espacio del grid */
+      height: 100%;
+    }
+    .canvas {
+      position: relative;
+      width: 100%;
+      height: 100%; /* Ocupa todo el alto de la tarjeta padre */
+      background-color: #0a101c;
+      /* Propiedades de fondo movidas desde JS a CSS */
+      background-size: contain;
+      background-position: center;
+      background-repeat: no-repeat;
+      border-radius: 14px; /* Asegura que el fondo no se salga */
+    }
+  </style>
+</head>
+<body>
+
+  <header class="card">
+    <div>
+      <h1>🗺️ Map Match</h1>
+      <small>Relieve, Ríos, Golfos y Cabos</small>
+    </div>
+    <div class="pill mono" id="progressPill">
+      Correctas: <span id="score">0</span>/<span id="total">0</span>
+    </div>
+  </header>
+
+  <div class="wrap">
+    
+    <div class="col">
+      <section class="card tool">
+        <h3>1) Modo</h3>
+        <div class="grid" style="grid-template-columns: 1fr 1fr;">
+          <label class="chk">
+            <input type="radio" name="mode" value="play" checked> Juego
+          </label>
+          <label class="chk">
+            <input type="radio" name="mode" value="author"> Autoría
+          </label>
+        </div>
+      </section>
+
+      <section class="card tool">
+        <h3>2) Configurar</h3>
+        <div class="grid">
+          <div class="row">
+            <label for="continent">Continente</label>
+            <select id="continent" aria-label="Seleccionar continente"></select>
+          </div>
+          <div class="row">
+            <button id="toggleMapBtn" class="primary">Ocultar Mapa</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="card board">
+      <div id="canvas" class="canvas"></div>
+    </div>
+  </div>
+
+  <script>
+    // URLs de los mapas
+    const MAPS = {
+      Europe: 'https://upload.wikimedia.org/wikipedia/commons/e/e3/Blank_map_of_Europe.svg',
+      Africa: 'https://upload.wikimedia.org/wikipedia/commons/9/93/Africa_blank_map.svg',
+      Asia: 'https://upload.wikimedia.org/wikipedia/commons/b/bc/Blank_map_of_Asia.svg',
+      'North America': 'https://upload.wikimedia.org/wikipedia/commons/e/e5/BlankMap-North-America.svg',
+      'South America': 'https://upload.wikimedia.org/wikipedia/commons/8/84/Blank_map_of_South_America.svg',
+      Oceania: 'https://upload.wikimedia.org/wikipedia/commons/6/6b/Blank_map_of_Oceania.svg',
+      Antarctica: 'https://upload.wikimedia.org/wikipedia/commons/6/68/BlankMap-Antarctica.svg'
+    };
+
+    // Almacenar elementos del DOM
+    const continentSel = document.getElementById('continent');
+    const canvas = document.getElementById('canvas');
+    const toggleMapBtn = document.getElementById('toggleMapBtn');
+
+    // Variable para rastrear el estado del mapa
+    let isMapLoaded = true; // Empezamos con el mapa cargado
+
+    /**
+     * Rellena el <select> con los continentes del objeto MAPS
+     */
+    function initContinents() {
+      const keys = Object.keys(MAPS);
+      continentSel.innerHTML = keys.map(k => `<option value="${k}">${k}</option>`).join('');
+      continentSel.value = 'Europe'; // Valor por defecto
+    }
+
+    /**
+     * Actualiza la imagen de fondo del canvas
+     */
+    function setBackground() {
+      const selectedContinent = continentSel.value;
+      canvas.style.backgroundImage = `url(${MAPS[selectedContinent]})`;
+    }
+
+    /**
+     * Muestra u oculta el mapa
+     */
+    function toggleMap() {
+      isMapLoaded = !isMapLoaded; // Invierte el estado
+      
+      if (isMapLoaded) {
+        setBackground(); // Carga la imagen del mapa seleccionado
+        toggleMapBtn.textContent = 'Ocultar Mapa';
+      } else {
+        canvas.style.backgroundImage = 'none'; // Limpia el fondo
+        toggleMapBtn.textContent = 'Mostrar Mapa';
+      }
+    }
+
+    /**
+     * Función principal de inicialización
+     */
+    function init() {
+      initContinents();
+      setBackground(); // Cargar el mapa de Europa por defecto
+      
+      // Asignar eventos con addEventListener
+      continentSel.addEventListener('change', () => {
+        // Si el mapa está visible, cámbialo. Si no, se cambiará al hacer click en "Mostrar"
+        if (isMapLoaded) {
+          setBackground();
+        }
+      });
+      
+      toggleMapBtn.addEventListener('click', toggleMap);
+    }
+
+    // Usar DOMContentLoaded, es más moderno y eficiente que window.onload
+    document.addEventListener('DOMContentLoaded', init);
+
+  </script>
+</body>
+</html>
